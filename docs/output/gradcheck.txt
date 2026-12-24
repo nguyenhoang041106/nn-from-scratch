@@ -46,7 +46,7 @@ masked_fill                            18  4.5e-10
 dropout                                24  2.9e-10
 conv2d                                288  9.8e-09
 conv2d bias                           121  3.8e-09
-conv2d stride padding                 222  3.3e-09
+conv2d stride padding                 222  3.1e-09
 conv2d uneven kernel                  116  3.7e-09
 max_pool2d                            144  2.6e-10
 max_pool2d overlapping                 32  2.0e-11

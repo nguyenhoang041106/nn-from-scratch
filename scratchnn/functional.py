@@ -136,34 +136,44 @@ def conv2d(x, weight, bias=None, stride=1, padding=0):
     padded = np.pad(x.data, ((0, 0), (0, 0), (ph, ph), (pw, pw)))
     if padded.shape[2] < kh or padded.shape[3] < kw:
         raise ValueError("the filter is larger than the padded image")
-    # (N, C, out_h, out_w, kH, kW): every patch, without copying any pixels
-    # "im2col": one row per output pixel, holding the input patch it looks at.
-    # Convolution is then a single matrix product.
-    windows = sliding_window_view(padded, (kh, kw), axis=(2, 3))[:, :, ::sh, ::sw]
-    n, channels, out_h, out_w = windows.shape[:4]
+    n, channels = x.shape[:2]
+    out_h = (padded.shape[2] - kh) // sh + 1
+    out_w = (padded.shape[3] - kw) // sw + 1
     filters = weight.shape[0]
-    columns = windows.transpose(0, 2, 3, 1, 4, 5).reshape(n * out_h * out_w, channels * kh * kw)
-    flat_weight = weight.data.reshape(filters, -1)
-    out = (columns @ flat_weight.T).reshape(n, out_h, out_w, filters).transpose(0, 3, 1, 2)
+    taps = channels * kh * kw  # numbers that go into one output value
+
+    def shifted(array, a, b):
+        """The pixels that filter position (a, b) visits, one per output pixel."""
+        return array[:, :, a:a + sh * out_h:sh, b:b + sw * out_w:sw]
+
+    # "im2col": one column per output pixel, holding the input patch it looks at.
+    # It is filled one filter position at a time, which copies long straight runs of
+    # memory. Convolution is then a matrix product.
+    columns = np.empty((n, channels, kh, kw, out_h, out_w), dtype=padded.dtype)
+    for a in range(kh):
+        for b in range(kw):
+            columns[:, :, a, b] = shifted(padded, a, b)
+    columns = columns.reshape(n, taps, out_h * out_w)
+    flat_weight = weight.data.reshape(filters, taps)
+    out = (flat_weight @ columns).reshape(n, filters, out_h, out_w)
     parents = (x, weight)
     if bias is not None:
         out = out + bias.data[None, :, None, None]
         parents = (x, weight, bias)
 
     def vjp(g):
-        flat_g = g.transpose(0, 2, 3, 1).reshape(n * out_h * out_w, filters)
+        flat_g = g.reshape(n, filters, out_h * out_w)
         grads = [None, None]
         if weight.requires_grad:
-            grads[1] = (flat_g.T @ columns).reshape(weight.shape)
+            grads[1] = np.tensordot(flat_g, columns, axes=([0, 2], [0, 2])).reshape(weight.shape)
         if x.requires_grad:
             # what each output pixel owes to each pixel of its patch ...
-            spread = (flat_g @ flat_weight).reshape(n, out_h, out_w, channels, kh, kw)
+            spread = (flat_weight.T @ flat_g).reshape(n, channels, kh, kw, out_h, out_w)
             full = np.zeros_like(padded)
             for a in range(kh):
                 for b in range(kw):
                     # ... added back where that patch pixel came from
-                    full[:, :, a:a + sh * out_h:sh, b:b + sw * out_w:sw] += \
-                        spread[:, :, :, :, a, b].transpose(0, 3, 1, 2)
+                    shifted(full, a, b)[...] += spread[:, :, a, b]
             grads[0] = full[:, :, ph:ph + x.shape[2], pw:pw + x.shape[3]]
         if bias is not None:
             grads.append(g.sum(axis=(0, 2, 3)))

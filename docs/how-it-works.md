@@ -83,8 +83,9 @@ A filter is a small grid of weights that slides over the image. At each position
 sum of weight times pixel.
 
 Python loops over every position would be far too slow. Instead, every patch the filter will look
-at is laid out as one row of a big matrix (often called *im2col*). The whole convolution is then
-one matrix multiplication, which NumPy runs in compiled code.
+at is laid out as one column of a matrix (often called *im2col*). The whole convolution is then a
+matrix multiplication, which NumPy runs in compiled code. The matrix is filled by looping over the
+positions inside the filter: for each one, a shifted copy of the image gives that row.
 
 Backwards there are two answers:
 

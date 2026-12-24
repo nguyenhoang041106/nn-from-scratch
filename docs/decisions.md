@@ -60,3 +60,10 @@ The build ran without anyone approving a design, so each choice is recorded here
 | Separate small models for viewing (5×5 first filters, no batch norm) | Larger filters are readable and the browser code stays small | Showing the best-scoring model |
 | Weights stored as 16-bit integers with a scale | About half the size; on MNIST the exported model still scores 99.0% | 32-bit floats |
 | The generated data files under `web/data` are committed | The page then works straight after cloning | Requiring an export step |
+
+## Later changes
+
+| Change | Reason |
+|---|---|
+| Convolution builds its patch matrix one filter position at a time, not by rearranging a sliding-window view | Profiling a single layer showed it about 25% faster; gradients still match the numeric check and PyTorch |
+| The accuracy comparison was run with the earlier convolution | The two compute the same result up to rounding; the speed figures were measured again afterwards |
