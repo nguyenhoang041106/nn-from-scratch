@@ -1,0 +1,33 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install
+        run: python -m pip install -e ".[dev,browser]"
+      - name: PyTorch (CPU), for the gradient comparison
+        if: matrix.os == 'ubuntu-latest'
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Data
+        run: python tools/fetch_data.py
+      - name: Tests
+        run: python -m pytest -q -rs
