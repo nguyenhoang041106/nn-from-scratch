@@ -118,12 +118,12 @@
         <h2>Problem</h2>
         <form id="problem" autocomplete="off">
           <div class="row" id="add-inputs">
-            <input id="left" inputmode="numeric" maxlength="3" aria-label="First number">
+            <input id="left" inputmode="numeric" maxlength="8" aria-label="First number">
             <span>+</span>
-            <input id="right" inputmode="numeric" maxlength="3" aria-label="Second number">
+            <input id="right" inputmode="numeric" maxlength="8" aria-label="Second number">
           </div>
           <div class="row" id="list-inputs">
-            <input id="digits" inputmode="numeric" maxlength="8" aria-label="Eight digits">
+            <input id="digits" inputmode="numeric" maxlength="24" aria-label="Eight digits">
           </div>
           <div class="row">
             <button type="submit">Run</button>
@@ -142,7 +142,7 @@
     <div class="card">
       <h2>Attention</h2>
       <p class="muted">A row is the position doing the looking, a column is what it looks at.
-        Darker means more weight. A position can only look left. Hover or tap a square.</p>
+        Stronger colour means more weight. A position can only look left. Hover or tap a square.</p>
       <p id="cell-info" class="readout" aria-live="polite">&nbsp;</p>
       <div id="heads"></div>
     </div>
@@ -169,7 +169,8 @@
         <h2>Hidden neurons, second layer</h2>
         <div id="neurons2" class="maps small"></div>
         <p class="muted">Each square is one neuron over the same plane. First-layer neurons can
-          only draw soft straight edges; the second layer bends them.</p>
+          only draw soft straight edges; the second layer bends them. Blue: the neuron's output is
+          positive there. Red: negative. Pale: close to zero.</p>
       </div>
     </div>
   </section>

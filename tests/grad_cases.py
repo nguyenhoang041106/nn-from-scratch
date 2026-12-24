@@ -37,6 +37,8 @@ def distinct(*shape):
 labels = np.array([0, 3, 1, 3])
 tokens = np.array([[1, 4, 4], [0, 2, 1]])
 causal = np.triu(np.ones((3, 3), dtype=bool), k=1)
+filters = rng.normal(size=(3, 2, 3, 3))  # held fixed where only one side is differentiated
+pictures = rng.normal(size=(2, 2, 4, 4))
 
 
 def seeded_dropout(x):
@@ -117,4 +119,23 @@ CASES = [
     ("batch_norm 4d train", batch_norm_train, [normal(3, 2, 4, 4), positive(2), normal(2)]),
     ("batch_norm eval", batch_norm_eval, [normal(3, 2, 4, 4), positive(2), normal(2)]),
     ("layer_norm", lambda x, g, b: F.layer_norm(x, g, b), [normal(2, 3, 5), positive(5), normal(5)]),
+    # branches and argument forms inside an operation that the cases above never reach
+    ("sub from a number", lambda a: 2.0 - a, [normal(3, 4)]),
+    ("number over tensor", lambda a: 2.0 / a, [positive(3, 4)]),
+    ("sub broadcast left", lambda a, b: a - b, [normal(4), normal(3, 4)]),
+    ("div broadcast left", lambda a, b: a / b, [normal(3, 1), positive(3, 4)]),
+    ("matmul broadcast right", lambda a, b: a @ b, [normal(3, 4), normal(2, 3, 4, 2)]),
+    ("power negative", lambda a: a ** -1.5, [positive(3, 3)]),
+    ("sum negative axis", lambda a: a.sum(axis=-2), [normal(2, 3, 4)]),
+    ("mean keepdims", lambda a: a.mean(axis=1, keepdims=True), [normal(2, 3, 4)]),
+    ("max negative axis", lambda a: a.max(axis=-1), [distinct(3, 4)]),
+    ("transpose negative axes", lambda a: a.transpose(-1, 0, 1), [normal(3, 3, 3)]),
+    ("concat last axis", lambda a, b: sn.concat([a, b], axis=-1), [normal(2, 3), normal(2, 2)]),
+    ("stack last axis", lambda a, b: sn.stack([a, b], axis=-1), [normal(2, 3), normal(2, 3)]),
+    ("log_softmax axis 0", lambda a: F.log_softmax(a, axis=0), [normal(3, 5) * 3]),
+    ("softmax middle axis", lambda a: F.softmax(a, axis=1), [normal(2, 4, 3)]),
+    ("masked_fill broadcast", lambda a: F.masked_fill(a, causal, -5.0), [normal(2, 2, 3, 3)]),
+    ("conv2d input only", lambda x: F.conv2d(x, sn.Tensor(filters)), [normal(2, 2, 4, 4)]),
+    ("conv2d weight only", lambda w: F.conv2d(sn.Tensor(pictures), w), [normal(3, 2, 3, 3)]),
+    ("batch_norm 2d eval", batch_norm_eval, [normal(5, 3), positive(3), normal(3)]),
 ]

@@ -38,12 +38,12 @@ def batches(x, y, size, rng=None):
 
 
 def random_shift(images, limit, rng):
-    """Move each image by up to ``limit`` pixels each way, filling with its background.
+    """Move each image by up to ``limit`` pixels each way, filling with the background.
 
-    ``images`` is (N, C, H, W) with the background equal to the top left pixel.
+    ``images`` is (N, C, H, W) whose darkest value is the background.
     """
     n, _, h, w = images.shape
-    background = images[0, 0, 0, 0]
+    background = images.min()
     padded = np.full((n, images.shape[1], h + 2 * limit, w + 2 * limit), background, images.dtype)
     padded[:, :, limit:limit + h, limit:limit + w] = images
     out = np.empty_like(images)

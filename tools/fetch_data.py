@@ -99,7 +99,9 @@ def main():
         if target.exists():
             print(f"{target.name} already there")
             continue
-        np.savez_compressed(target, **build())
+        partial = DATA / f"{name}.partial.npz"  # an interrupted run must not look finished
+        np.savez_compressed(partial, **build())
+        partial.replace(target)
         print(f"wrote {target}")
 
 

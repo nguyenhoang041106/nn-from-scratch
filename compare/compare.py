@@ -7,9 +7,14 @@
 Every part writes a JSON file to results/.
 """
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
+
+THREADS = 2  # for both libraries; NumPy reads these only when it is first imported
+for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[variable] = str(THREADS)
 
 import numpy as np
 import torch
@@ -26,7 +31,6 @@ from mirror import mirror  # noqa: E402
 from scratchnn import Tensor, data, functional as F, no_grad, optim, tasks  # noqa: E402
 
 BATCH = 128
-THREADS = 2
 
 
 def image_sets(name):

@@ -65,5 +65,15 @@ The build ran without anyone approving a design, so each choice is recorded here
 
 | Change | Reason |
 |---|---|
-| Convolution builds its patch matrix one filter position at a time, not by rearranging a sliding-window view | Profiling a single layer showed it about 25% faster; gradients still match the numeric check and PyTorch |
-| The accuracy comparison was run with the earlier convolution | The two compute the same result up to rounding; the speed figures were measured again afterwards |
+| Convolution builds its patch matrix one filter position at a time, not by rearranging a sliding-window view | The convolutional model's training step fell from about 120 to 98 ms in a repeat measurement; gradients still match the numeric check and PyTorch |
+
+## After the independent review
+
+| Change | Reason |
+|---|---|
+| `backward` checks the shape of every gradient it receives | A wrong `transpose` gradient had passed through silently |
+| Losses refuse targets whose shape differs from the predictions | Broadcasting made a model stop learning with no error |
+| Dropout layers no longer all start from seed 0 | Stacked layers produced identical masks, and the three seeds of one comparison shared their noise |
+| Lists and dicts of parameters are trained and saved | They were silently ignored |
+| All training and comparison runs were repeated | So that the published figures come from the corrected code |
+| In-place changes between forward and backward are still not detected | It needs version counters on every array; documented as a limit instead |

@@ -2,7 +2,7 @@
 
 Skipped unless the model files exist and Playwright with Chrome is installed.
 """
-import shutil
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +10,10 @@ import pytest
 
 sync = pytest.importorskip("playwright.sync_api")
 
-WEB = Path(__file__).resolve().parents[1] / "web"
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
+sys.path.insert(0, str(ROOT / "tools"))
+from browser import launch  # noqa: E402
 TABS = ["pictures", "filters", "attention", "boundaries", "numbers"]
 SIZES = {"desktop": (1280, 900), "phone": (390, 844), "narrow": (320, 700)}
 
@@ -21,9 +24,8 @@ pytestmark = pytest.mark.skipif(not (WEB / "data" / "mnist.js").exists(),
 @pytest.fixture(scope="module")
 def browser():
     with sync.sync_playwright() as p:
-        chrome = shutil.which("google-chrome")
         try:
-            launched = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
+            launched = launch(p)
         except sync.Error as error:
             pytest.skip(f"no browser: {error}")
         yield launched
@@ -179,3 +181,104 @@ def test_the_chart_labels_are_not_clipped(open_page, size):
         }).map(t => t.textContent);
     }""")
     assert outside == []
+
+
+def set_slider(page, selector, value):
+    page.eval_on_selector(selector, """(s, v) => { s.value = v;
+        s.dispatchEvent(new Event('input', {bubbles: true})); }""", value)
+
+
+def test_random_keeps_the_chosen_training_step(open_page):
+    page = open_page("attention")
+    set_slider(page, "#attention-step", 0)
+    page.click("#random")
+    assert page.input_value("#attention-step") == "0"
+
+
+def test_a_change_of_theme_keeps_the_drawing_and_sliders(open_page):
+    page = open_page("pictures")
+    page.click("#clear")
+    box = page.locator("#pad").bounding_box()
+    page.mouse.move(box["x"] + 140, box["y"] + 50)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 140, box["y"] + 220, steps=8)
+    page.mouse.up()
+    set_slider(page, "#image-step", 3)
+    before = page.eval_on_selector("#pad", "c => c.toDataURL()")
+    page.emulate_media(color_scheme="dark")
+    page.wait_for_timeout(300)
+    assert page.eval_on_selector("#pad", "c => c.toDataURL()") == before
+    assert page.input_value("#image-step") == "3"
+
+
+def test_the_attention_readout_is_cleared_when_the_task_changes(open_page):
+    page = open_page("attention")
+    page.locator("#heads canvas").first.click(position={"x": 30, "y": 30})
+    assert "Layer 1" in page.inner_text("#cell-info")
+    page.click("[data-task='sort']")
+    assert page.inner_text("#cell-info").strip() == ""
+
+
+@pytest.mark.parametrize("task,typed", [("sort", "12"), ("sort", "abc"), ("addition", "abc")])
+def test_input_the_model_cannot_take_is_explained_not_rewritten(open_page, task, typed):
+    page = open_page("attention")
+    page.click(f"[data-task='{task}']")
+    field = "#left" if task == "addition" else "#digits"
+    page.fill(field, typed)
+    page.click("#problem [type='submit']")
+    assert page.input_value(field) == typed
+    assert "Type" in page.inner_text("#answer")
+    assert "right" not in page.inner_text("#answer")
+
+
+def test_digits_typed_with_spaces_are_all_used(open_page):
+    page = open_page("attention")
+    page.click("[data-task='sort']")
+    page.fill("#digits", "")
+    page.type("#digits", "8 7 6 5 4 3 2 1")
+    page.click("#problem [type='submit']")
+    assert "87654321= 12345678" in page.inner_text("#answer")
+
+
+def test_a_second_finger_does_not_join_the_drawing(open_page):
+    page = open_page("pictures", "phone")
+    page.click("#clear")
+    inked = page.eval_on_selector("#pad", """pad => {
+        const box = pad.getBoundingClientRect();
+        pad.setPointerCapture = () => {};
+        const send = (type, id, fx, fy) => pad.dispatchEvent(new PointerEvent(type, {bubbles: true,
+            pointerId: id, clientX: box.left + fx * box.width, clientY: box.top + fy * box.height}));
+        send('pointerdown', 1, 0.2, 0.2);
+        send('pointerdown', 2, 0.8, 0.8);
+        send('pointermove', 2, 0.8, 0.6);
+        send('pointermove', 1, 0.2, 0.4);
+        send('pointerup', 2, 0.8, 0.6);
+        send('pointermove', 1, 0.2, 0.6);
+        send('pointerup', 1, 0.2, 0.6);
+        const c = pad.getContext('2d');
+        const at = (fx, fy) => c.getImageData(Math.round(fx * pad.width), Math.round(fy * pad.height), 1, 1).data[0];
+        return [at(0.2, 0.5), at(0.8, 0.7), at(0.5, 0.5)];
+    }""")
+    assert inked[0] > 200 and inked[1] == 0 and inked[2] == 0
+
+
+@pytest.mark.parametrize("task", ["addition", "reverse", "sort"])
+def test_the_marker_sits_on_the_drawn_curve(open_page, task):
+    page = open_page("attention")
+    page.click(f"[data-task='{task}']")
+    steps = int(page.get_attribute("#attention-step", "max")) + 1
+    for i in range(steps):
+        set_slider(page, "#attention-step", i)
+        on_line = page.eval_on_selector("#curve", """svg => {
+            const dot = svg.querySelector('circle');
+            const p = [+dot.getAttribute('cx'), +dot.getAttribute('cy')];
+            return svg.querySelector('polyline').getAttribute('points').split(' ')
+                .map(s => s.split(',').map(Number))
+                .some(q => Math.abs(q[0] - p[0]) < 0.01 && Math.abs(q[1] - p[1]) < 0.01);
+        }""")
+        assert on_line, (task, i)
+
+
+def test_attention_maps_are_large_enough_to_read_on_a_phone(open_page):
+    page = open_page("attention", "phone")
+    assert page.locator("#heads canvas").first.bounding_box()["width"] >= 250

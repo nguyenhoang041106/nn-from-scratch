@@ -1,59 +1,77 @@
-operation                        elements  worst relative error
-add                                    24  1.7e-10
-add broadcast                          11  4.7e-10
-sub                                    16  8.5e-10
-mul                                    15  2.9e-10
-mul same tensor                         5  1.8e-10
-div                                    16  2.1e-10
-neg                                     3  2.6e-11
-power                                   6  3.7e-10
-matmul                                 32  1.1e-09
-matmul batched                         48  6.1e-10
-matmul broadcast                       80  1.0e-09
-exp                                     9  1.7e-10
-log                                     9  7.9e-11
-sqrt                                    9  1.8e-10
-tanh                                    9  6.5e-11
-sigmoid                                 9  4.2e-11
-relu                                   20  8.2e-11
-leaky_relu                             20  4.9e-10
-gelu                                   20  2.7e-10
-sum all                                12  3.0e-11
-sum axis                               24  7.9e-11
-sum keepdims                            6  3.0e-11
-mean all                               12  2.1e-12
-mean axis                              24  1.6e-10
+operation                        elements  worst error, relative to max(1, |gradient|)
+add                                    24  7.0e-10
+add broadcast                          11  3.5e-09
+sub                                    16  4.3e-10
+mul                                    15  2.6e-10
+mul same tensor                         5  1.1e-10
+div                                    16  1.6e-10
+neg                                     3  1.9e-11
+power                                   6  3.8e-10
+matmul                                 32  4.9e-10
+matmul batched                         48  7.2e-10
+matmul broadcast                       80  2.0e-09
+exp                                     9  9.0e-11
+log                                     9  7.3e-11
+sqrt                                    9  2.2e-10
+tanh                                    9  5.6e-11
+sigmoid                                 9  1.1e-10
+relu                                   20  3.9e-10
+leaky_relu                             20  2.2e-10
+gelu                                   20  4.9e-10
+sum all                                12  8.1e-11
+sum axis                               24  8.1e-11
+sum keepdims                            6  7.2e-12
+mean all                               12  3.9e-12
+mean axis                              24  6.4e-11
 max all                                12  4.0e-14
-max axis                               12  5.4e-13
+max axis                               12  2.3e-12
 max keepdims                           24  3.9e-13
-reshape                                24  2.7e-10
-transpose                              24  2.7e-10
+reshape                                24  3.0e-10
+transpose                              24  4.7e-10
 transpose all                           6  3.1e-11
-getitem slice                          15  9.0e-11
-getitem repeated                       12  1.3e-10
-concat                                 10  3.2e-10
-stack                                  12  2.5e-10
-embedding                              15  4.6e-10
-softmax                                15  2.8e-10
-softmax axis 0                         15  3.2e-10
-log_softmax                            15  1.9e-09
-cross_entropy                          20  1.2e-11
+getitem slice                          15  3.9e-11
+getitem repeated                       12  4.5e-10
+concat                                 10  2.7e-10
+stack                                  12  3.3e-10
+embedding                              15  6.9e-10
+softmax                                15  1.4e-10
+softmax axis 0                         15  1.7e-10
+log_softmax                            15  2.1e-09
+cross_entropy                          20  2.9e-11
 cross_entropy ignore                   20  4.0e-11
-cross_entropy smoothing                20  4.0e-11
-mse_loss                               24  2.2e-11
-bce_with_logits                        12  1.5e-11
-masked_fill                            18  4.5e-10
-dropout                                24  2.9e-10
-conv2d                                288  9.8e-09
-conv2d bias                           121  3.8e-09
-conv2d stride padding                 222  3.1e-09
-conv2d uneven kernel                  116  3.7e-09
-max_pool2d                            144  2.6e-10
-max_pool2d overlapping                 32  2.0e-11
-avg_pool2d                            144  1.8e-10
-avg_pool2d overlapping                 50  1.5e-10
-batch_norm 2d train                    21  6.6e-10
-batch_norm 4d train                   100  3.6e-09
-batch_norm eval                       100  2.4e-09
-layer_norm                             40  7.7e-10
-57 cases, 2166 gradient elements, worst error 9.8e-09 (limit 1.0e-07)
+cross_entropy smoothing                20  6.7e-11
+mse_loss                               24  7.3e-12
+bce_with_logits                        12  3.6e-11
+masked_fill                            18  5.9e-10
+dropout                                24  3.2e-10
+conv2d                                288  8.9e-09
+conv2d bias                           121  1.7e-09
+conv2d stride padding                 222  1.2e-08
+conv2d uneven kernel                  116  3.0e-09
+max_pool2d                            144  1.8e-10
+max_pool2d overlapping                 32  2.3e-11
+avg_pool2d                            144  1.7e-10
+avg_pool2d overlapping                 50  1.6e-10
+batch_norm 2d train                    21  1.3e-09
+batch_norm 4d train                   100  4.3e-09
+batch_norm eval                       100  5.0e-09
+layer_norm                             40  2.1e-09
+sub from a number                      12  3.0e-10
+number over tensor                     12  3.0e-10
+sub broadcast left                     16  2.7e-10
+div broadcast left                     15  2.6e-10
+matmul broadcast right                 60  8.1e-10
+power negative                          9  9.8e-11
+sum negative axis                      24  2.4e-10
+mean keepdims                          24  6.2e-11
+max negative axis                      12  2.1e-12
+transpose negative axes                27  5.9e-10
+concat last axis                       10  1.2e-10
+stack last axis                        12  1.2e-10
+log_softmax axis 0                     15  5.2e-10
+softmax middle axis                    24  1.9e-10
+masked_fill broadcast                  36  1.1e-09
+conv2d input only                      64  2.4e-09
+conv2d weight only                     54  3.7e-09
+batch_norm 2d eval                     21  2.5e-10
+75 cases, 2613 gradient elements, worst error 1.2e-08 (limit 1.0e-07)

@@ -70,8 +70,15 @@ def cross_entropy(logits, targets, ignore_index=None, label_smoothing=0.0):
     return make_op(np.asarray(loss, dtype=logits.data.dtype), (logits,), vjp, "cross_entropy")
 
 
+def _same_shape(prediction, target):
+    # broadcasting here would silently compare every prediction with every target
+    if prediction.shape != target.shape:
+        raise ValueError(f"target shape {target.shape} differs from {prediction.shape}")
+
+
 def mse_loss(prediction, target):
     target = target if isinstance(target, Tensor) else Tensor(np.asarray(target, prediction.dtype))
+    _same_shape(prediction, target)
     difference = prediction - target
     return (difference * difference).mean()
 
@@ -79,6 +86,7 @@ def mse_loss(prediction, target):
 def bce_with_logits(logits, targets):
     """Binary cross-entropy from raw scores, stable for large ones."""
     y = np.asarray(targets.data if isinstance(targets, Tensor) else targets, dtype=logits.dtype)
+    _same_shape(logits, y)
     z = logits.data
     loss = np.mean(np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z))))
 
@@ -233,6 +241,8 @@ def avg_pool2d(x, kernel, stride=None, padding=0):
     k = kernel
     s = k if stride is None else stride
     p = padding
+    if p > k // 2:
+        raise ValueError("padding can be at most half the kernel")
     padded = np.pad(x.data, ((0, 0), (0, 0), (p, p), (p, p)))
     windows = sliding_window_view(padded, (k, k), axis=(2, 3))[:, :, ::s, ::s]
     out = windows.mean(axis=(-2, -1))

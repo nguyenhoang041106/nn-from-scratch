@@ -8,7 +8,8 @@ from scratchnn import data, nn, optim, train
 
 
 def build(rng):
-    return nn.Sequential(nn.Flatten(), nn.Linear(784, 256, rng=rng), nn.ReLU(), nn.Dropout(0.2),
+    dropout = nn.Dropout(0.2, seed=int(rng.integers(1 << 31)))
+    return nn.Sequential(nn.Flatten(), nn.Linear(784, 256, rng=rng), nn.ReLU(), dropout,
                          nn.Linear(256, 128, rng=rng), nn.ReLU(), nn.Linear(128, 10, rng=rng))
 
 

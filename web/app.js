@@ -154,8 +154,10 @@
     $$("#samples button, #mistakes button").forEach((b) => b.setAttribute("aria-pressed", "false"));
   }
   let last = null;
+  let finger = null;           // only the pointer that started a stroke may continue it
   pad.addEventListener("pointerdown", (event) => {
-    if (dataset !== "mnist") return;
+    if (dataset !== "mnist" || drawing) return;
+    finger = event.pointerId;
     if (padDirty) { ink.clearRect(0, 0, pad.width, pad.height); padDirty = false; }
     drawing = true;
     pad.setPointerCapture(event.pointerId);
@@ -163,15 +165,15 @@
     stroke(last, last);
   });
   pad.addEventListener("pointermove", (event) => {
-    if (!drawing) return;
+    if (!drawing || event.pointerId !== finger) return;
     const next = point(event);
     stroke(last, next);
     last = next;
     readPad();
     update(true);
   });
-  const finish = () => {
-    if (!drawing) return;
+  const finish = (event) => {
+    if (!drawing || event.pointerId !== finger) return;
     drawing = false;
     readPad();
     update();
@@ -354,6 +356,7 @@
     $("#attention-step-label").textContent =
       `After ${snapshot.step.toLocaleString("en")} training steps: ${accuracy(snapshot.exact)} of test problems exactly right`;
     const weights = attentionWeights(task, step);
+    $("#cell-info").textContent = "\u00a0";  // it described the previous maps
     const { prompt, truth } = promptAndTruth();
     const ids = prompt.split("").map((c) => symbols.indexOf(c));
     let written = "";
@@ -445,16 +448,12 @@
     }
     parts.push(node("text", { x: (left + right) / 2, y: 178, "text-anchor": "middle" },
       "training step"));
+    // the accuracy was measured every 100 steps and also at each saved snapshot
+    const measured = new Map(history.step.map((at, i) => [at, history.test_exact[i]]));
+    attention.tasks[task].snapshots.forEach((saved) => measured.set(saved.step, saved.exact));
+    const points = [...measured].sort((a, b) => a[0] - b[0]);
     parts.push(node("polyline", { class: "line",
-      points: history.step.map((s, i) => `${x(s)},${y(history.test_exact[i])}`).join(" ") }));
-    // the marker sits on the measured curve, interpolated between its points
-    let value = history.test_exact[0];
-    history.step.forEach((s, i) => {
-      if (i && step > history.step[i - 1] && step <= s) {
-        const t = (step - history.step[i - 1]) / (s - history.step[i - 1]);
-        value = history.test_exact[i - 1] + t * (history.test_exact[i] - history.test_exact[i - 1]);
-      }
-    });
+      points: points.map(([at, exact]) => `${x(at)},${y(exact)}`).join(" ") }));
     const snapshot = attention.tasks[task].snapshots[Number($("#attention-step").value)];
     const marker = node("circle", { class: "now", cx: x(step), cy: y(snapshot.exact), r: 6 });
     marker.append(node("title", {}, `step ${step}: ${accuracy(snapshot.exact)}`));
@@ -464,24 +463,36 @@
 
   $$("[data-task]").forEach((b) => b.addEventListener("click", () => setTask(b.dataset.task)));
   $("#attention-step").addEventListener("input", runProblem);
-  const onlyDigits = (input) => input.value.replace(/\D/g, "");
+  const typed = (selector) => $(selector).value.replace(/\s/g, "");
+  const explain = (message) => $("#answer").replaceChildren(element("span", { textContent: message }));
   $("#problem").addEventListener("submit", (event) => {
     event.preventDefault();
     if (task === "addition") {
-      problem.addition = [$("#left"), $("#right")].map((i) => onlyDigits(i).padStart(3, "0"));
+      const numbers = [typed("#left"), typed("#right")];
+      if (!numbers.every((n) => /^\d{1,3}$/.test(n))) {
+        explain("Type a whole number from 0 to 999 in each box.");
+        return;
+      }
+      problem.addition = numbers.map((n) => n.padStart(3, "0"));
       [$("#left").value, $("#right").value] = problem.addition;
     } else {
       // the model only knows lists of exactly eight digits
-      problem[task] = onlyDigits($("#digits")).padEnd(8, "0").slice(0, 8);
+      if (!/^\d{8}$/.test(typed("#digits"))) {
+        explain("Type exactly eight digits.");
+        return;
+      }
+      problem[task] = typed("#digits");
       $("#digits").value = problem[task];
     }
     runProblem();
   });
   $("#random").addEventListener("click", () => {
     const digits = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
-    if (task === "addition") problem.addition = [digits(3), digits(3)];
-    else problem[task] = digits(8);
-    setTask(task);
+    if (task === "addition") {
+      problem.addition = [digits(3), digits(3)];
+      [$("#left").value, $("#right").value] = problem.addition;
+    } else $("#digits").value = problem[task] = digits(8);
+    runProblem();  // stays at the training step the slider shows
   });
 
   /* ---------------------------------------------------------------- spirals */
@@ -588,7 +599,7 @@
     }
     if (r.lockstep) {
       cards.push(card("Same start, same batches",
-        "Both libraries begin with identical weights and see identical batches. The loss gap is rounding noise growing over many steps.",
+        "Both libraries begin with identical weights and see identical batches. The loss gap is rounding noise growing over many steps. The last two columns are test accuracy.",
         table(["Model", "Steps", "Loss gap, first 10 steps", "This library", "PyTorch"],
           r.lockstep.rows.map((row) => [label[row.model], String(row.steps),
             row.max_loss_gap_first_10_steps.toExponential(1),
@@ -622,7 +633,12 @@
 
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     colours = theme();
-    Object.keys(built).forEach((name) => builders[name]());
+    // redraw what has colours in it, without resetting sliders or the drawing
+    const redraw = {
+      pictures: () => update(), filters: setupFilters, attention: runProblem,
+      boundaries: drawSpirals, numbers: buildNumbers,
+    };
+    Object.keys(built).forEach((name) => redraw[name]());
   });
 
   $$("[data-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.set === dataset)));

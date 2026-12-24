@@ -103,11 +103,15 @@ class Tensor:
             if grad is None:
                 continue
             if node._vjp is None:  # a leaf: keep the result
-                node.grad = grad.copy() if node.grad is None else node.grad + grad
+                # asarray: adding two 0-d arrays would give a NumPy scalar
+                node.grad = grad.copy() if node.grad is None else np.asarray(node.grad + grad)
                 continue
             for parent, parent_grad in zip(node._parents, node._vjp(grad)):
                 if not parent.requires_grad:
                     continue
+                if parent_grad.shape != parent.shape:
+                    raise RuntimeError(f"{node.op}: gradient of shape {parent_grad.shape} "
+                                       f"for an input of shape {parent.shape}")
                 key = id(parent)
                 # never add in place: a vjp may hand back the array it was given
                 pending[key] = parent_grad if key not in pending else pending[key] + parent_grad
@@ -143,6 +147,9 @@ class Tensor:
 
     def __matmul__(self, other):
         return matmul(self, other)
+
+    def __rmatmul__(self, other):
+        return matmul(as_tensor(other, self), self)
 
     def __getitem__(self, index):
         return getitem(self, index)
@@ -268,6 +275,8 @@ def neg(a):
 def power(a, exponent):
     if not isinstance(exponent, (int, float)):
         raise TypeError("the exponent must be a plain number")
+    if exponent == 0:  # a constant; 0 * 0**-1 would give nan at zero
+        return make_op(a.data ** 0, (a,), lambda g: (np.zeros_like(g),), "power")
     return make_op(a.data ** exponent, (a,),
                    lambda g: (g * exponent * a.data ** (exponent - 1),), "power")
 
@@ -351,6 +360,8 @@ def _axes(axis, ndim):
         return tuple(range(ndim))
     if isinstance(axis, int):
         axis = (axis,)
+    if any(not -ndim <= a < ndim for a in axis):
+        raise ValueError(f"axis {axis} is out of range for {ndim} dimensions")
     return tuple(a % ndim for a in axis)
 
 
@@ -402,6 +413,7 @@ def reshape(a, shape):
 def transpose(a, axes=None):
     if axes is None:
         axes = tuple(reversed(range(a.ndim)))
+    axes = _axes(axes, a.ndim)  # argsort only inverts non-negative numbers
     inverse = np.argsort(axes)
     return make_op(a.data.transpose(axes), (a,), lambda g: (g.transpose(inverse),), "transpose")
 

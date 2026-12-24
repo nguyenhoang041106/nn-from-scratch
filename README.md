@@ -45,8 +45,10 @@ print(train.evaluate(model, x, y))      # (loss, accuracy)
 
 ### Gradients
 
-57 cases covering every operation, 2,166 gradient elements, worst relative error 9.8e-09 against a
-limit of 1e-07. Each operation's gradient also agrees with PyTorch's.
+75 cases covering every operation and its argument forms, 2,613 gradient elements. The worst
+error is 1.2e-08 against a limit of 1e-07, where the error of an element is the difference divided
+by the larger of 1 and the gradient's size (so for gradients below 1 it is an absolute difference).
+Each case also agrees with PyTorch.
 
 ```bash
 python3 tools/gradcheck_report.py
@@ -71,6 +73,9 @@ the image models and 0.42 at one point for the transformer) and end with accurac
 percentage points of each other.
 
 ### Longer runs
+
+Trained once. The convolutional models see each training picture shifted by up to two pixels at
+random.
 
 | Model | Data | Epochs | Test accuracy |
 |---|---|---|---|
@@ -98,8 +103,8 @@ Milliseconds per training step, two CPU threads, no GPU.
   official one. Do not compare those figures with published ones.
 - There is no separate validation set. The reported figure is the last epoch, not the best.
 - Three seeds are few. Differences of a tenth of a percent are noise.
-- For sorting, nearly every possible answer appears during training; the test measures new
-  orderings, not new answers.
+- Sorting has only 24,310 possible answers and training shows about 87% of them: 99% of test
+  problems have an answer the model has already seen, reached from a new ordering.
 
 ## Reproducing
 

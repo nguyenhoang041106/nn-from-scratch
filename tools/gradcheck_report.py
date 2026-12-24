@@ -13,7 +13,7 @@ from scratchnn.gradcheck import gradcheck  # noqa: E402
 
 
 def main():
-    print(f"{'operation':32}{'elements':>9}  worst relative error")
+    print(f"{'operation':32}{'elements':>9}  worst error, relative to max(1, |gradient|)")
     total, worst = 0, 0.0
     for name, fn, inputs in CASES:
         report = gradcheck(fn, inputs)

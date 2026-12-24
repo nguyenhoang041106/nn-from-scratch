@@ -1,6 +1,8 @@
 """Layers. A ``Module`` owns parameters and other modules and computes something."""
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 from . import functional
@@ -35,13 +37,9 @@ class Module:
         setattr(self, name, value)
 
     def _children(self):
-        for name, value in vars(self).items():
+        for name, value in self._entries():
             if isinstance(value, Module):
                 yield name, value
-            elif isinstance(value, (list, tuple)):
-                for i, item in enumerate(value):
-                    if isinstance(item, Module):
-                        yield f"{name}.{i}", item
 
     def named_modules(self, prefix=""):
         yield prefix.rstrip("."), self
@@ -51,10 +49,20 @@ class Module:
     def modules(self):
         return (module for _, module in self.named_modules())
 
+    def _entries(self):
+        """Attributes, with the contents of lists, tuples and dicts listed one by one."""
+        for name, value in vars(self).items():
+            if isinstance(value, (list, tuple)):
+                yield from ((f"{name}.{i}", item) for i, item in enumerate(value))
+            elif isinstance(value, dict):
+                yield from ((f"{name}.{key}", item) for key, item in value.items())
+            else:
+                yield name, value
+
     def named_parameters(self):
         seen = set()
         for path, module in self.named_modules():
-            for name, value in vars(module).items():
+            for name, value in module._entries():
                 if isinstance(value, Parameter) and id(value) not in seen:
                     seen.add(id(value))
                     yield f"{path}.{name}" if path else name, value
@@ -111,12 +119,17 @@ class Module:
             (own[name].data if name in own else buffers[name])[...] = value
 
 
+def _npz(path):
+    path = os.fspath(path)
+    return path if path.endswith(".npz") else path + ".npz"  # NumPy adds it when saving
+
+
 def save(model, path):
-    np.savez_compressed(path, **model.state_dict())
+    np.savez_compressed(_npz(path), **model.state_dict())
 
 
 def load(model, path):
-    with np.load(path, allow_pickle=False) as stored:
+    with np.load(_npz(path), allow_pickle=False) as stored:
         model.load_state_dict({name: stored[name] for name in stored.files})
     return model
 
@@ -169,7 +182,7 @@ class Flatten(Module):
 
 
 class Dropout(Module):
-    def __init__(self, p=0.5, seed=0):
+    def __init__(self, p=0.5, seed=None):
         super().__init__()
         self.p = p
         self.rng = np.random.default_rng(seed)

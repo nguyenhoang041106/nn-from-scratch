@@ -8,7 +8,7 @@ import pytest
 torch = pytest.importorskip("torch")
 T = torch.nn.functional
 
-from grad_cases import CASES, causal, labels, tokens  # noqa: E402
+from grad_cases import CASES, causal, filters, labels, pictures, tokens  # noqa: E402
 from scratchnn import Tensor, nn  # noqa: E402
 from scratchnn import functional as F  # noqa: E402
 
@@ -93,6 +93,24 @@ TORCH = {
     "batch_norm 4d train": bn_train,
     "batch_norm eval": bn_eval,
     "layer_norm": lambda x, g, b: T.layer_norm(x, (x.shape[-1],), g, b),
+    "sub from a number": lambda a: 2.0 - a,
+    "number over tensor": lambda a: 2.0 / a,
+    "sub broadcast left": lambda a, b: a - b,
+    "div broadcast left": lambda a, b: a / b,
+    "matmul broadcast right": lambda a, b: a @ b,
+    "power negative": lambda a: a ** -1.5,
+    "sum negative axis": lambda a: a.sum(dim=-2),
+    "mean keepdims": lambda a: a.mean(dim=1, keepdim=True),
+    "max negative axis": lambda a: a.amax(dim=-1),
+    "transpose negative axes": lambda a: a.permute(-1, 0, 1),
+    "concat last axis": lambda a, b: torch.cat([a, b], dim=-1),
+    "stack last axis": lambda a, b: torch.stack([a, b], dim=-1),
+    "log_softmax axis 0": lambda a: torch.log_softmax(a, dim=0),
+    "softmax middle axis": lambda a: torch.softmax(a, dim=1),
+    "masked_fill broadcast": lambda a: a.masked_fill(torch.from_numpy(causal), -5.0),
+    "conv2d input only": lambda x: T.conv2d(x, torch.from_numpy(filters)),
+    "conv2d weight only": lambda w: T.conv2d(torch.from_numpy(pictures), w),
+    "batch_norm 2d eval": bn_eval,
 }
 
 

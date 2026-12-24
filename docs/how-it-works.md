@@ -56,11 +56,16 @@ is right. Some details decide whether the check means anything:
   test inputs keep away from these points.
 - **The check must be able to fail.** Each case is run again with one gradient made 0.1% too big,
   and the test requires a failure.
-- **Nothing left out.** A test reads the source code for the names of all operations and fails if
-  one has no case.
+- **No operation left out.** A test reads the source code for the names of all operations and
+  fails if one has no case. A name is not enough, though: one operation can take different paths
+  (a negative axis, a kept dimension), and each path needs its own case. An independent review
+  found a wrong gradient for `transpose` with negative axes that the first set of cases missed.
+  `backward` now also refuses a gradient whose shape differs from its input's.
 
-The result is 57 cases and 2,166 gradient elements, with a worst relative error of 9.8e-09
-against a limit of 1e-07. The table is in `docs/output/gradcheck.txt`. Whole networks (a
+The result is 75 cases and 2,613 gradient elements, with a worst error of 1.2e-08 against a limit
+of 1e-07. The error of an element is the difference divided by the larger of 1 and the gradient's
+size, so for small gradients it is an absolute difference. A very small gradient that was wrong
+could pass. The table is in `docs/output/gradcheck.txt`. Whole networks (a
 convolutional one and a transformer) are also checked parameter by parameter, and the same cases
 are compared with PyTorch's gradients.
 
@@ -108,7 +113,8 @@ gets it. Average pooling shares the gradient equally.
 Both subtract a mean, divide by a standard deviation, then apply a learned scale and shift. They
 differ in what the mean is taken over.
 
-- **Batch norm:** per feature, over the examples in the batch. It keeps a running average for use
+- **Batch norm:** per feature, over the examples in the batch (for images, per channel, over
+  every example and every pixel). It keeps a running average for use
   after training, because a single picture has no batch to average over. It therefore behaves
   differently in training and evaluation.
 - **Layer norm:** per example, over its features. It behaves the same in both, which suits
@@ -144,8 +150,9 @@ short path back through many layers. Layer norm is applied before each.
 - **Reverse** and **sort** eight digits. Test inputs are freshly generated.
 
 All three reach 100% exact answers on 2,000 test problems. Read that with care: the problems are
-small and regular. For sorting there are only 24,310 different answers, and training shows nearly
-all of them, so what the test measures is new orderings leading to mostly familiar answers.
+small and regular. For sorting there are only 24,310 different answers. Training shows about 87% of them, and 99% of
+test problems have an answer already seen, so the test mostly measures new orderings leading to
+familiar answers.
 
 ## 8. Optimisers
 
@@ -217,7 +224,8 @@ through many layers. ReLU passes them unchanged where the input is positive.
 
 **Why does initialisation matter?**
 Weights that are too large make activations blow up or saturate, and too small make them vanish.
-Here each weight is drawn from a range that narrows as the number of inputs grows.
+Here the weights of linear and convolution layers are drawn from a range that narrows as the
+number of inputs grows. Embeddings use a fixed spread of 0.1.
 
 **Why does convolution need fewer weights than a fully connected layer?**
 One filter is reused at every position. It assumes that a shape is worth detecting wherever it
@@ -247,7 +255,9 @@ the hottest loops in compiled code.
 
 **What can this library not do?**
 It has no GPU support, no higher-order gradients, no recurrent layers, and only the operations
-listed in the gradient table. It is for learning, not for production.
+listed in the gradient table. It does not notice when weights are changed in place between the
+forward and backward pass, and then returns wrong gradients without complaint; PyTorch raises an
+error. It is for learning, not for production.
 
 **What would break if you removed the causal mask?**
 The model could read the answer from the next position during training. The training loss would

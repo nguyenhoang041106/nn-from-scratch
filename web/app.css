@@ -153,7 +153,7 @@ th { font-weight: 600; }
 
 @media (max-width: 760px) {
   .split { grid-template-columns: minmax(0, 1fr); }
-  #heads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #heads { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
   #pad { width: 100%; max-width: 320px; margin: 0 auto; }
   nav { gap: 0; }
   nav button { padding: 8px 6px; font-size: 14px; }
