@@ -137,25 +137,31 @@ def conv2d(x, weight, bias=None, stride=1, padding=0):
     if padded.shape[2] < kh or padded.shape[3] < kw:
         raise ValueError("the filter is larger than the padded image")
     # (N, C, out_h, out_w, kH, kW): every patch, without copying any pixels
+    # "im2col": one row per output pixel, holding the input patch it looks at.
+    # Convolution is then a single matrix product.
     windows = sliding_window_view(padded, (kh, kw), axis=(2, 3))[:, :, ::sh, ::sw]
-    out = np.tensordot(windows, weight.data, axes=([1, 4, 5], [1, 2, 3])).transpose(0, 3, 1, 2)
-    out_h, out_w = out.shape[2:]
+    n, channels, out_h, out_w = windows.shape[:4]
+    filters = weight.shape[0]
+    columns = windows.transpose(0, 2, 3, 1, 4, 5).reshape(n * out_h * out_w, channels * kh * kw)
+    flat_weight = weight.data.reshape(filters, -1)
+    out = (columns @ flat_weight.T).reshape(n, out_h, out_w, filters).transpose(0, 3, 1, 2)
     parents = (x, weight)
     if bias is not None:
         out = out + bias.data[None, :, None, None]
         parents = (x, weight, bias)
 
     def vjp(g):
+        flat_g = g.transpose(0, 2, 3, 1).reshape(n * out_h * out_w, filters)
         grads = [None, None]
         if weight.requires_grad:
-            grads[1] = np.tensordot(g, windows, axes=([0, 2, 3], [0, 2, 3]))
+            grads[1] = (flat_g.T @ columns).reshape(weight.shape)
         if x.requires_grad:
-            # spread[n, i, j, c, a, b]: what output pixel (i, j) owes to the input
-            # pixel at offset (a, b) of its patch
-            spread = np.tensordot(g, weight.data, axes=([1], [0]))
+            # what each output pixel owes to each pixel of its patch ...
+            spread = (flat_g @ flat_weight).reshape(n, out_h, out_w, channels, kh, kw)
             full = np.zeros_like(padded)
             for a in range(kh):
                 for b in range(kw):
+                    # ... added back where that patch pixel came from
                     full[:, :, a:a + sh * out_h:sh, b:b + sw * out_w:sw] += \
                         spread[:, :, :, :, a, b].transpose(0, 3, 1, 2)
             grads[0] = full[:, :, ph:ph + x.shape[2], pw:pw + x.shape[3]]
@@ -168,11 +174,15 @@ def conv2d(x, weight, bias=None, stride=1, padding=0):
 
 # --------------------------------------------------------------- pooling
 def max_pool2d(x, kernel, stride=None, padding=0):
+    """Largest value in each window. Of equal values only the first gets the gradient."""
     k = kernel
     s = k if stride is None else stride
     p = padding
     if p > k // 2:
         raise ValueError("padding can be at most half the kernel")
+    n, c, h, w = x.shape
+    if s == k and p == 0 and h % k == 0 and w % k == 0:
+        return _max_pool_tiles(x, k)
     padded = np.pad(x.data, ((0, 0), (0, 0), (p, p), (p, p)), constant_values=-np.inf)
     windows = sliding_window_view(padded, (k, k), axis=(2, 3))[:, :, ::s, ::s]
     flat = windows.reshape(*windows.shape[:4], k * k)
@@ -185,7 +195,25 @@ def max_pool2d(x, kernel, stride=None, padding=0):
         for a in range(k):
             for b in range(k):
                 full[:, :, a:a + s * out_h:s, b:b + s * out_w:s] += g * (best == a * k + b)
-        return (full[:, :, p:p + x.shape[2], p:p + x.shape[3]],)
+        return (full[:, :, p:p + h, p:p + w],)
+
+    return make_op(out, (x,), vjp, "max_pool2d")
+
+
+def _max_pool_tiles(x, k):
+    """The common case, windows that neither overlap nor leave a rim: just reshape."""
+    n, c, h, w = x.shape
+    out_h, out_w = h // k, w // k
+    tiles = x.data.reshape(n, c, out_h, k, out_w, k).transpose(0, 1, 2, 4, 3, 5)
+    tiles = tiles.reshape(n, c, out_h, out_w, k * k)
+    best = tiles.argmax(axis=-1)[..., None]
+    out = np.take_along_axis(tiles, best, axis=-1)[..., 0]
+
+    def vjp(g):
+        back = np.zeros((n, c, out_h, out_w, k * k), dtype=x.dtype)
+        np.put_along_axis(back, best, g[..., None], axis=-1)
+        back = back.reshape(n, c, out_h, out_w, k, k).transpose(0, 1, 2, 4, 3, 5)
+        return (back.reshape(n, c, h, w),)
 
     return make_op(out, (x,), vjp, "max_pool2d")
 

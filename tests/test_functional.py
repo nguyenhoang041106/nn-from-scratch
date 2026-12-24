@@ -98,3 +98,20 @@ def test_layer_norm_output_is_standardised_over_the_last_axis():
     out = F.layer_norm(x, Tensor(np.ones(16)), Tensor(np.zeros(16))).data
     np.testing.assert_allclose(out.mean(axis=-1), 0, atol=1e-10)
     np.testing.assert_allclose(out.var(axis=-1), 1, atol=1e-4)
+
+
+@pytest.mark.parametrize("shape", [(2, 3, 8, 6), (2, 3, 9, 7)])
+def test_max_pool_matches_loops_with_and_without_a_rim(shape):
+    x = rng.integers(0, 3, size=shape).astype(np.float64)  # many ties on purpose
+    n, c, h, w = shape
+    tensor = Tensor(x, requires_grad=True)
+    out = F.max_pool2d(tensor, 2)
+    out.backward(np.ones(out.shape))
+    value, grad = np.zeros((n, c, h // 2, w // 2)), np.zeros(shape)
+    for a, b, i, j in np.ndindex(value.shape):
+        patch = x[a, b, 2 * i:2 * i + 2, 2 * j:2 * j + 2]
+        first = np.unravel_index(patch.argmax(), patch.shape)
+        value[a, b, i, j] = patch[first]
+        grad[a, b, 2 * i + first[0], 2 * j + first[1]] = 1
+    np.testing.assert_array_equal(out.data, value)
+    np.testing.assert_array_equal(tensor.grad, grad)

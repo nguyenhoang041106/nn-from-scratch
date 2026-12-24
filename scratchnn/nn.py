@@ -193,3 +193,63 @@ class Sequential(Module):
 
     def __len__(self):
         return len(self.layers)
+
+
+class Conv2d(Module):
+    def __init__(self, in_channels, out_channels, kernel, stride=1, padding=0, bias=True,
+                 rng=None, dtype=np.float32):
+        super().__init__()
+        rng = _rng(rng)
+        bound = 1 / np.sqrt(in_channels * kernel * kernel)
+        self.stride, self.padding = stride, padding
+        self.weight = Parameter(_uniform(rng, bound, (out_channels, in_channels, kernel, kernel),
+                                         dtype))
+        self.bias = Parameter(_uniform(rng, bound, (out_channels,), dtype)) if bias else None
+
+    def forward(self, x):
+        return F.conv2d(x, self.weight, self.bias, self.stride, self.padding)
+
+
+class MaxPool2d(Module):
+    def __init__(self, kernel, stride=None, padding=0):
+        super().__init__()
+        self.args = (kernel, stride, padding)
+
+    def forward(self, x):
+        return F.max_pool2d(x, *self.args)
+
+
+class AvgPool2d(Module):
+    def __init__(self, kernel, stride=None, padding=0):
+        super().__init__()
+        self.args = (kernel, stride, padding)
+
+    def forward(self, x):
+        return F.avg_pool2d(x, *self.args)
+
+
+class BatchNorm(Module):
+    """Batch normalisation for (N, C) vectors and (N, C, H, W) images."""
+
+    def __init__(self, features, momentum=0.1, eps=1e-5, dtype=np.float32):
+        super().__init__()
+        self.momentum, self.eps = momentum, eps
+        self.gamma = Parameter(np.ones(features, dtype))
+        self.beta = Parameter(np.zeros(features, dtype))
+        self.register_buffer("running_mean", np.zeros(features, dtype))
+        self.register_buffer("running_var", np.ones(features, dtype))
+
+    def forward(self, x):
+        return F.batch_norm(x, self.gamma, self.beta, self.running_mean, self.running_var,
+                            self.training, self.momentum, self.eps)
+
+
+class LayerNorm(Module):
+    def __init__(self, features, eps=1e-5, dtype=np.float32):
+        super().__init__()
+        self.eps = eps
+        self.gamma = Parameter(np.ones(features, dtype))
+        self.beta = Parameter(np.zeros(features, dtype))
+
+    def forward(self, x):
+        return F.layer_norm(x, self.gamma, self.beta, self.eps)
