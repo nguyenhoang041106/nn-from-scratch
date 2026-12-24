@@ -1,0 +1,30 @@
+{
+ "torch": "2.16.0+cu132",
+ "threads": 2,
+ "rows": [
+  {
+   "model": "mlp",
+   "batch": 128,
+   "parameters": 235146,
+   "train_ms_scratchnn": 3.905930500195609,
+   "train_ms_pytorch": 1.9486600001528132,
+   "ratio": 2.004418677393341
+  },
+  {
+   "model": "cnn",
+   "batch": 128,
+   "parameters": 206970,
+   "train_ms_scratchnn": 89.91384050000306,
+   "train_ms_pytorch": 18.41770499981976,
+   "ratio": 4.881924240880336
+  },
+  {
+   "model": "transformer",
+   "batch": 64,
+   "parameters": 39948,
+   "train_ms_scratchnn": 14.835834499990597,
+   "train_ms_pytorch": 5.898115999798392,
+   "ratio": 2.5153514275571576
+  }
+ ]
+}

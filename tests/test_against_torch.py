@@ -1,4 +1,7 @@
 """A second, independent answer: every case again, against PyTorch's autograd."""
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -6,7 +9,8 @@ torch = pytest.importorskip("torch")
 T = torch.nn.functional
 
 from grad_cases import CASES, causal, labels, tokens  # noqa: E402
-from scratchnn import Tensor  # noqa: E402
+from scratchnn import Tensor, nn  # noqa: E402
+from scratchnn import functional as F  # noqa: E402
 
 
 def dropout_mask(shape):
@@ -108,3 +112,53 @@ def test_values_and_gradients_match_pytorch(name, fn, inputs):
     expected.backward(torch.from_numpy(np.asarray(weights)).reshape(expected.shape))
     for mine, other in zip(ours, theirs):
         np.testing.assert_allclose(mine.grad, other.grad.numpy(), rtol=1e-10, atol=1e-10)
+
+
+def lockstep(ours, batches, steps=15):
+    """Train our model and its PyTorch mirror on the same batches, both in float64."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "compare"))
+    from mirror import mirror, their_name
+
+    from scratchnn import optim, tasks
+
+    theirs = mirror(ours)
+    a = optim.AdamW(ours.parameters(), lr=3e-3, weight_decay=0.05)
+    b = torch.optim.AdamW(theirs.parameters(), lr=3e-3, weight_decay=0.05)
+    for x, y in batches[:steps]:
+        a.zero_grad()
+        b.zero_grad()
+        scores = ours(Tensor(x) if x.dtype.kind == "f" else x)
+        other = theirs(torch.from_numpy(x))
+        if scores.ndim == 3:
+            mine = tasks.sequence_loss(scores, y)
+            their = T.cross_entropy(other.flatten(0, 1), torch.from_numpy(y).flatten(),
+                                    ignore_index=tasks.IGNORE)
+        else:
+            mine = F.cross_entropy(scores, y)
+            their = T.cross_entropy(other, torch.from_numpy(y))
+        assert mine.item() == pytest.approx(their.item(), rel=1e-10)
+        mine.backward()
+        their.backward()
+        a.step()
+        b.step()
+    state = theirs.state_dict()
+    for name, value in ours.state_dict().items():
+        np.testing.assert_allclose(value, state[their_name(name)].numpy(), rtol=1e-8, atol=1e-9,
+                                   err_msg=name)
+
+
+def test_a_cnn_with_batch_norm_trains_in_step_with_pytorch():
+    rng = np.random.default_rng(0)
+    model = nn.Sequential(nn.Conv2d(1, 4, 3, padding=1, bias=False, rng=rng), nn.BatchNorm(4),
+                          nn.ReLU(), nn.MaxPool2d(2), nn.Flatten(), nn.Linear(64, 5, rng=rng))
+    batches = [(rng.normal(size=(8, 1, 8, 8)), rng.integers(0, 5, size=8)) for _ in range(15)]
+    lockstep(model.to(np.float64), batches)
+
+
+def test_a_transformer_trains_in_step_with_pytorch():
+    from scratchnn import tasks
+
+    rng = np.random.default_rng(0)
+    model = nn.Transformer(len(tasks.SYMBOLS), 8, dim=16, heads=2, layers=2, rng=rng)
+    batches = [tasks.copy_task("sort", 8, rng, length=4) for _ in range(15)]
+    lockstep(model.to(np.float64), batches)

@@ -1,0 +1,76 @@
+{
+ "torch": "2.16.0+cu132",
+ "seeds": 3,
+ "rows": [
+  {
+   "model": "mlp",
+   "data": "mnist",
+   "scratchnn": [
+    0.9841,
+    0.9844,
+    0.9841
+   ],
+   "pytorch": [
+    0.9836,
+    0.9845,
+    0.9839
+   ]
+  },
+  {
+   "model": "mlp",
+   "data": "fashion",
+   "scratchnn": [
+    0.8978,
+    0.8966,
+    0.8967
+   ],
+   "pytorch": [
+    0.8961,
+    0.8963,
+    0.8955
+   ]
+  },
+  {
+   "model": "transformer",
+   "data": "sort",
+   "scratchnn": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "pytorch": [
+    1.0,
+    0.9995,
+    1.0
+   ]
+  },
+  {
+   "model": "cnn",
+   "data": "mnist",
+   "scratchnn": [
+    0.9929,
+    0.9923,
+    0.9926
+   ],
+   "pytorch": [
+    0.9928,
+    0.9931,
+    0.9937
+   ]
+  },
+  {
+   "model": "cnn",
+   "data": "fashion",
+   "scratchnn": [
+    0.9208,
+    0.9198,
+    0.9188
+   ],
+   "pytorch": [
+    0.9203,
+    0.9169,
+    0.9207
+   ]
+  }
+ ]
+}
