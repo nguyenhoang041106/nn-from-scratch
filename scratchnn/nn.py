@@ -253,3 +253,89 @@ class LayerNorm(Module):
 
     def forward(self, x):
         return F.layer_norm(x, self.gamma, self.beta, self.eps)
+
+
+class Embedding(Module):
+    def __init__(self, count, dim, rng=None, dtype=np.float32, scale=0.1):
+        super().__init__()
+        self.weight = Parameter((_rng(rng).standard_normal((count, dim)) * scale).astype(dtype))
+
+    def forward(self, ids):
+        return F.embedding(self.weight, ids)
+
+
+class MultiHeadAttention(Module):
+    """Every position asks a question (query), compares it with what every other
+    position offers (key), and takes a weighted average of their content (value).
+    Several heads do this side by side on smaller vectors.
+
+    With ``causal`` a position may only look at itself and earlier positions.
+    The weights of the last call are kept in ``last_attention`` (batch, head,
+    from, to) for inspection.
+    """
+
+    def __init__(self, dim, heads, causal=False, rng=None, dtype=np.float32):
+        super().__init__()
+        if dim % heads:
+            raise ValueError("dim must be divisible by heads")
+        rng = _rng(rng)
+        self.heads, self.causal = heads, causal
+        self.qkv = Linear(dim, 3 * dim, rng=rng, dtype=dtype)
+        self.out = Linear(dim, dim, rng=rng, dtype=dtype)
+        self.last_attention = None
+
+    def forward(self, x):
+        batch, length, dim = x.shape
+        per_head = dim // self.heads
+        mixed = self.qkv(x).reshape(batch, length, 3, self.heads, per_head)
+        mixed = mixed.transpose(2, 0, 3, 1, 4)  # (3, batch, head, length, per_head)
+        query, key, value = mixed[0], mixed[1], mixed[2]
+        scores = (query @ key.transpose(0, 1, 3, 2)) * (1 / np.sqrt(per_head))
+        if self.causal:
+            ahead = np.triu(np.ones((length, length), dtype=bool), k=1)
+            scores = F.masked_fill(scores, ahead, -1e9)
+        weights = F.softmax(scores, axis=-1)
+        self.last_attention = weights.data
+        joined = (weights @ value).transpose(0, 2, 1, 3).reshape(batch, length, dim)
+        return self.out(joined)
+
+
+class TransformerBlock(Module):
+    """Attention mixes information between positions; the two-layer network that
+    follows works on each position alone. Both add to a running sum (residual)."""
+
+    def __init__(self, dim, heads, hidden=None, causal=True, rng=None, dtype=np.float32):
+        super().__init__()
+        rng = _rng(rng)
+        hidden = hidden or 4 * dim
+        self.norm1 = LayerNorm(dim, dtype=dtype)
+        self.attention = MultiHeadAttention(dim, heads, causal, rng, dtype)
+        self.norm2 = LayerNorm(dim, dtype=dtype)
+        self.expand = Linear(dim, hidden, rng=rng, dtype=dtype)
+        self.shrink = Linear(hidden, dim, rng=rng, dtype=dtype)
+
+    def forward(self, x):
+        x = x + self.attention(self.norm1(x))
+        return x + self.shrink(F.gelu(self.expand(self.norm2(x))))
+
+
+class Transformer(Module):
+    """A small causal language model: token ids in, next-token scores out."""
+
+    def __init__(self, vocab, length, dim=64, heads=4, layers=2, hidden=None, rng=None,
+                 dtype=np.float32):
+        super().__init__()
+        rng = _rng(rng)
+        self.tokens = Embedding(vocab, dim, rng, dtype)
+        self.positions = Embedding(length, dim, rng, dtype)
+        self.blocks = [TransformerBlock(dim, heads, hidden, True, rng, dtype)
+                       for _ in range(layers)]
+        self.norm = LayerNorm(dim, dtype=dtype)
+        self.head = Linear(dim, vocab, rng=rng, dtype=dtype)
+
+    def forward(self, ids):
+        ids = np.asarray(ids.data if isinstance(ids, Tensor) else ids)
+        x = self.tokens(ids) + self.positions(np.arange(ids.shape[1]))
+        for block in self.blocks:
+            x = block(x)
+        return self.head(self.norm(x))
