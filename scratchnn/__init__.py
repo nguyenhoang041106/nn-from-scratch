@@ -1,5 +1,5 @@
 """scratchnn: a small neural network library written with NumPy only."""
-from . import functional
+from . import data, functional, nn, optim, train
 from .tensor import Tensor, as_tensor, concat, no_grad, stack
 
-__all__ = ["Tensor", "functional", "as_tensor", "concat", "no_grad", "stack"]
+__all__ = ["Tensor", "data", "functional", "nn", "optim", "train", "as_tensor", "concat", "no_grad", "stack"]

@@ -91,3 +91,41 @@ def gradcheck(fn, inputs, h=1e-6, tol=1e-7, seed=0, wrt=None):
         checked += error.size
         worst = max(worst, float(error.max()) if error.size else 0.0)
     return Report(checked, worst)
+
+
+def check_model_gradients(model, loss, h=1e-6, tol=1e-6, per_parameter=None, seed=0):
+    """Check d(loss)/d(parameter) for every parameter of a float64 model.
+
+    ``loss()`` runs the model and returns a scalar tensor; it must give the same
+    answer every time it is called (seed any dropout). ``per_parameter`` limits
+    the number of elements tried in each parameter, chosen at random.
+    """
+    rng = np.random.default_rng(seed)
+    named = list(model.named_parameters())
+    if any(p.dtype != np.float64 for _, p in named):
+        raise GradcheckError("gradient checking needs float64 parameters: call model.to(np.float64)")
+    model.zero_grad()
+    loss().backward()
+    analytic = {name: p.grad for name, p in named}
+
+    def scalar():
+        with no_grad():
+            return loss().item()
+
+    checked, worst = 0, 0.0
+    for name, p in named:
+        if analytic[name] is None:
+            raise GradcheckError(f"{name} got no gradient")
+        take = p.size if per_parameter is None else min(per_parameter, p.size)
+        where = rng.choice(p.size, size=take, replace=False)
+        numeric = numeric_gradient(scalar, p.data, h, indices=where).reshape(-1)[where]
+        mine = analytic[name].reshape(-1)[where]
+        error = np.abs(mine - numeric) / np.maximum(1.0, np.maximum(np.abs(mine), np.abs(numeric)))
+        if not np.all(np.isfinite(error)) or error.max() > tol:
+            i = int(np.nanargmax(error))
+            raise GradcheckError(f"{name}[{where[i]}]: analytic {mine[i]:.10g}, "
+                                 f"numeric {numeric[i]:.10g}")
+        checked += take
+        worst = max(worst, float(error.max()))
+    model.zero_grad()
+    return Report(checked, worst)
