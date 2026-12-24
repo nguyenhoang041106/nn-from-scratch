@@ -1,0 +1,59 @@
+operation                        elements  worst relative error
+add                                    24  1.7e-10
+add broadcast                          11  4.7e-10
+sub                                    16  8.5e-10
+mul                                    15  2.9e-10
+mul same tensor                         5  1.8e-10
+div                                    16  2.1e-10
+neg                                     3  2.6e-11
+power                                   6  3.7e-10
+matmul                                 32  1.1e-09
+matmul batched                         48  6.1e-10
+matmul broadcast                       80  1.0e-09
+exp                                     9  1.7e-10
+log                                     9  7.9e-11
+sqrt                                    9  1.8e-10
+tanh                                    9  6.5e-11
+sigmoid                                 9  4.2e-11
+relu                                   20  8.2e-11
+leaky_relu                             20  4.9e-10
+gelu                                   20  2.7e-10
+sum all                                12  3.0e-11
+sum axis                               24  7.9e-11
+sum keepdims                            6  3.0e-11
+mean all                               12  2.1e-12
+mean axis                              24  1.6e-10
+max all                                12  4.0e-14
+max axis                               12  5.4e-13
+max keepdims                           24  3.9e-13
+reshape                                24  2.7e-10
+transpose                              24  2.7e-10
+transpose all                           6  3.1e-11
+getitem slice                          15  9.0e-11
+getitem repeated                       12  1.3e-10
+concat                                 10  3.2e-10
+stack                                  12  2.5e-10
+embedding                              15  4.6e-10
+softmax                                15  2.8e-10
+softmax axis 0                         15  3.2e-10
+log_softmax                            15  1.9e-09
+cross_entropy                          20  1.2e-11
+cross_entropy ignore                   20  4.0e-11
+cross_entropy smoothing                20  4.0e-11
+mse_loss                               24  2.2e-11
+bce_with_logits                        12  1.5e-11
+masked_fill                            18  4.5e-10
+dropout                                24  2.9e-10
+conv2d                                288  9.8e-09
+conv2d bias                           121  3.8e-09
+conv2d stride padding                 222  3.3e-09
+conv2d uneven kernel                  116  3.7e-09
+max_pool2d                            144  2.6e-10
+max_pool2d overlapping                 32  2.0e-11
+avg_pool2d                            144  1.8e-10
+avg_pool2d overlapping                 50  1.5e-10
+batch_norm 2d train                    21  6.6e-10
+batch_norm 4d train                   100  3.6e-09
+batch_norm eval                       100  2.4e-09
+layer_norm                             40  7.7e-10
+57 cases, 2166 gradient elements, worst error 9.8e-09 (limit 1.0e-07)

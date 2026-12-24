@@ -8,6 +8,7 @@ dependencies = ["numpy>=1.24"]
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 compare = ["torch>=2.4"]
+browser = ["playwright>=1.40"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

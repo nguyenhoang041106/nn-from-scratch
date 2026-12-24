@@ -24,8 +24,10 @@ def _digits(numbers, count):
 
 
 def _held_out(a, b):
-    # a fixed scramble of the pair, so the test set is the same for everyone
-    return ((a * 7919 + b * 104729) % 1009) % HELD_OUT_EVERY == 0
+    # A fixed scramble of the pair, so the test set is the same for everyone. The
+    # order of the two numbers is ignored: a+b and b+a are on the same side.
+    low, high = np.minimum(a, b), np.maximum(a, b)
+    return ((low * 7919 + high * 104729) % 1009) % HELD_OUT_EVERY == 0
 
 
 def is_held_out(ids, digits=3):

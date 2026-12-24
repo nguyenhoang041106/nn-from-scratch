@@ -98,3 +98,11 @@ def test_a_transformer_learns_to_reverse_four_digits():
         optimizer.step()
     ids, targets = tasks.copy_task("reverse", 500, np.random.default_rng(9), length=4)
     assert tasks.exact_match(model, ids, targets) > 0.95
+
+
+def test_a_held_out_sum_stays_held_out_with_the_numbers_swapped():
+    """Otherwise 1+2 could be a test problem while 2+1 is in the training data."""
+    ids, _ = tasks.addition(500, np.random.default_rng(3), digits=3, split="test")
+    swapped = ids.copy()
+    swapped[:, :3], swapped[:, 4:7] = ids[:, 4:7], ids[:, :3]
+    assert tasks.is_held_out(swapped, digits=3).all()
