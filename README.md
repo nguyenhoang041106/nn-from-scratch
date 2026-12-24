@@ -1,3 +1,118 @@
 # nn-from-scratch
 
-A small neural network library written with NumPy only.
+A small neural network library written with NumPy only: automatic differentiation, convolution,
+attention and a transformer, with every gradient checked numerically, a comparison with PyTorch and
+a browser page that shows what the networks learn.
+
+Open `web/index.html` in a browser to see the visualiser. It needs no server and no installation.
+
+[How it works, in plain words, with interview questions](docs/how-it-works.md) ·
+[Design decisions](docs/decisions.md) · [Gradient check report](docs/output/gradcheck.txt)
+
+## Setup
+
+```bash
+pip install -e .                  # the library (NumPy only)
+pip install -e ".[dev]"           # tests
+pip install -e ".[compare]"       # PyTorch, for the comparison
+pip install -e ".[browser]"       # Playwright, for the page tests (uses an installed Chrome)
+python3 tools/fetch_data.py       # downloads MNIST and Fashion-MNIST from the npm registry
+```
+
+## A first network
+
+```python
+import numpy as np
+from scratchnn import Tensor, data, nn, optim, train
+
+x, y = data.spirals(150, rng=np.random.default_rng(1))
+model = nn.Sequential(nn.Linear(2, 32), nn.Tanh(), nn.Linear(32, 32), nn.Tanh(), nn.Linear(32, 3))
+optimizer = optim.Adam(model.parameters(), lr=0.01)
+train.fit(model, x, y, optimizer, epochs=150, batch_size=90, rng=np.random.default_rng(0))
+print(train.evaluate(model, x, y))      # (loss, accuracy)
+```
+
+## What is in the library
+
+- Reverse-mode automatic differentiation on NumPy arrays
+- Linear, convolution, max and average pooling, batch norm, layer norm, dropout, embedding
+- Softmax, cross-entropy, mean squared error, binary cross-entropy
+- Multi-head attention with a causal mask, transformer block, small language model
+- SGD, Adam, AdamW, gradient clipping, cosine learning-rate schedule
+- Saving and loading weights
+
+## Results
+
+### Gradients
+
+57 cases covering every operation, 2,166 gradient elements, worst relative error 9.8e-09 against a
+limit of 1e-07. Each operation's gradient also agrees with PyTorch's.
+
+```bash
+python3 tools/gradcheck_report.py
+```
+
+### Accuracy against PyTorch
+
+Same architecture and settings. Each library uses its own random start and batch order; mean, with
+lowest and highest of three seeds.
+
+| Model | Data | This library | PyTorch 2.16 |
+|---|---|---|---|
+| Fully connected | MNIST | 98.42 (98.41 to 98.44) | 98.40 (98.36 to 98.45) |
+| Fully connected | Fashion-MNIST | 89.70 (89.66 to 89.78) | 89.60 (89.55 to 89.63) |
+| Convolutional | MNIST | 99.26 (99.23 to 99.29) | 99.32 (99.28 to 99.37) |
+| Convolutional | Fashion-MNIST | 91.98 (91.88 to 92.08) | 91.93 (91.69 to 92.07) |
+| Transformer | sorting digits | 100.00 | 99.98 (99.95 to 100.00) |
+
+With identical starting weights and batches, the losses of the two libraries differ by at most
+0.00013 over the first ten steps. Later they drift apart through 32-bit rounding (up to 0.05 for
+the image models and 0.42 at one point for the transformer) and end with accuracies within 0.1
+percentage points of each other.
+
+### Longer runs
+
+| Model | Data | Epochs | Test accuracy |
+|---|---|---|---|
+| Convolutional | MNIST | 8 | 99.40% |
+| Convolutional | Fashion-MNIST | 10 | 92.53% |
+| Fully connected | MNIST | 8 | 98.61% |
+| Fully connected | Fashion-MNIST | 8 | 89.91% |
+
+The transformer solves addition of three-digit numbers, reversing and sorting eight digits, each
+with 100% exact answers on 2,000 test problems.
+
+### Speed
+
+Milliseconds per training step, two CPU threads, no GPU.
+
+| Model | This library | PyTorch | Times slower |
+|---|---|---|---|
+| Fully connected | 3.9 | 1.9 | 2.0 |
+| Convolutional | 89.9 | 18.4 | 4.9 |
+| Transformer | 14.8 | 5.9 | 2.5 |
+
+## Reading the figures with care
+
+- Fashion-MNIST uses our own train and test split, because the package used does not mark the
+  official one. Do not compare those figures with published ones.
+- There is no separate validation set. The reported figure is the last epoch, not the best.
+- Three seeds are few. Differences of a tenth of a percent are noise.
+- For sorting, nearly every possible answer appears during training; the test measures new
+  orderings, not new answers.
+
+## Reproducing
+
+```bash
+python3 experiments/train_mlp.py                       # and --data fashion
+python3 experiments/train_cnn.py                       # and --data fashion --epochs 10
+python3 experiments/train_attention.py
+python3 experiments/train_viewer.py
+python3 compare/compare.py lockstep
+python3 compare/compare.py independent --seeds 3       # about 45 minutes on two cores
+python3 compare/compare.py speed
+python3 tools/export_web.py                            # rebuilds web/data
+python3 -m pytest
+```
+
+Tests that need PyTorch, Playwright, Chrome, Node or the data are skipped when these are missing.
