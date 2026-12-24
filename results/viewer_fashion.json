@@ -1,0 +1,45 @@
+{
+ "parameters": 54314,
+ "snapshots": [
+  {
+   "step": 0,
+   "accuracy": 0.0921
+  },
+  {
+   "step": 10,
+   "accuracy": 0.1158
+  },
+  {
+   "step": 25,
+   "accuracy": 0.4292
+  },
+  {
+   "step": 50,
+   "accuracy": 0.6487
+  },
+  {
+   "step": 100,
+   "accuracy": 0.7185
+  },
+  {
+   "step": 200,
+   "accuracy": 0.8155
+  },
+  {
+   "step": 400,
+   "accuracy": 0.8449
+  },
+  {
+   "step": 800,
+   "accuracy": 0.8713
+  },
+  {
+   "step": 1600,
+   "accuracy": 0.8894
+  },
+  {
+   "step": 2814,
+   "accuracy": 0.9032
+  }
+ ]
+}
