@@ -162,12 +162,14 @@ def lockstep():
     common.save_result("compare_lockstep", {"torch": torch.__version__, "rows": results})
 
 
-def independent(seeds):
+def independent(seeds, first_seed=0, only=None):
     results = []
     for kind, name in [("mlp", "mnist"), ("mlp", "fashion"), ("transformer", "sort"),
                        ("cnn", "mnist"), ("cnn", "fashion")]:
+        if only and only != f"{kind}-{name}":
+            continue
         row = {"model": kind, "data": name, "scratchnn": [], "pytorch": []}
-        for seed in range(seeds):
+        for seed in range(first_seed, first_seed + seeds):
             for library in ("scratchnn", "pytorch"):
                 batches, test, steps, peak = plan(kind, name, seed if library == "scratchnn"
                                                   else seed + 1000)
@@ -191,8 +193,9 @@ def independent(seeds):
                     row[library].append(torch_accuracy(theirs, *test))
                 print(kind, name, seed, library, row[library][-1], flush=True)
         results.append(row)
-        common.save_result("compare_independent",
-                           {"torch": torch.__version__, "seeds": seeds, "rows": results})
+        common.save_result(f"compare_seeds_{only}" if only else "compare_independent",
+                           {"torch": torch.__version__, "seeds": seeds, "first_seed": first_seed,
+                            "rows": results})
 
 
 def time_of(function, repeats):
@@ -232,10 +235,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("part", choices=["lockstep", "independent", "speed"])
     parser.add_argument("--seeds", type=int, default=3)
+    parser.add_argument("--first-seed", type=int, default=0)
+    parser.add_argument("--only", help="one independent row, such as cnn-mnist")
     args = parser.parse_args()
     torch.set_num_threads(THREADS)
     if args.part == "independent":
-        independent(args.seeds)
+        independent(args.seeds, args.first_seed, args.only)
     else:
         {"lockstep": lockstep, "speed": speed}[args.part]()
 

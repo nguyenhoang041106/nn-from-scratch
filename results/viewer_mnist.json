@@ -7,39 +7,39 @@
   },
   {
    "step": 10,
-   "accuracy": 0.1632
+   "accuracy": 0.1633
   },
   {
    "step": 25,
-   "accuracy": 0.3977
+   "accuracy": 0.3967
   },
   {
    "step": 50,
-   "accuracy": 0.8086
+   "accuracy": 0.8085
   },
   {
    "step": 100,
-   "accuracy": 0.9097
+   "accuracy": 0.9122
   },
   {
    "step": 200,
-   "accuracy": 0.9519
+   "accuracy": 0.9507
   },
   {
    "step": 400,
-   "accuracy": 0.9743
+   "accuracy": 0.9753
   },
   {
    "step": 800,
-   "accuracy": 0.9782
+   "accuracy": 0.9798
   },
   {
    "step": 1600,
-   "accuracy": 0.9881
+   "accuracy": 0.989
   },
   {
    "step": 2814,
-   "accuracy": 0.9903
+   "accuracy": 0.9902
   }
  ]
 }

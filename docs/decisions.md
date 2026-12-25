@@ -77,3 +77,5 @@ The build ran without anyone approving a design, so each choice is recorded here
 | Lists and dicts of parameters are trained and saved | They were silently ignored |
 | All training and comparison runs were repeated | So that the published figures come from the corrected code |
 | In-place changes between forward and backward are still not detected | It needs version counters on every array; documented as a limit instead |
+| Five more seeds for the convolutional network on MNIST | PyTorch led in all of the first three; over eight seeds the gap is 0.05 points and its cause is unknown |
+| A test workflow for Linux and Windows | Windows and clean machines could not be checked from the build machine |

@@ -19,27 +19,27 @@
   },
   {
    "step": 100,
-   "accuracy": 0.7185
+   "accuracy": 0.7186
   },
   {
    "step": 200,
-   "accuracy": 0.8155
+   "accuracy": 0.8142
   },
   {
    "step": 400,
-   "accuracy": 0.8449
+   "accuracy": 0.847
   },
   {
    "step": 800,
-   "accuracy": 0.8713
+   "accuracy": 0.8721
   },
   {
    "step": 1600,
-   "accuracy": 0.8894
+   "accuracy": 0.891
   },
   {
    "step": 2814,
-   "accuracy": 0.9032
+   "accuracy": 0.9045
   }
  ]
 }
