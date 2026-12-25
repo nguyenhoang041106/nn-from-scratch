@@ -4,7 +4,8 @@ A small neural network library written with NumPy only: automatic differentiatio
 attention and a transformer, with every gradient checked numerically, a comparison with PyTorch and
 a browser page that shows what the networks learn.
 
-Open `web/index.html` in a browser to see the visualiser. It needs no server and no installation.
+**[Try the visualiser](https://nguyenhoang041106.github.io/nn-from-scratch/)**, or open `web/index.html`
+from a copy of the repository. It needs no server and no installation.
 
 [How it works, in plain words, with interview questions](docs/how-it-works.md) ·
 [Design decisions](docs/decisions.md) · [Gradient check report](docs/output/gradcheck.txt)
@@ -136,5 +137,5 @@ python3 -m pytest
 ```
 
 Tests that need PyTorch, Playwright, Chrome, Node or the data are skipped when these are missing.
-The oldest versions tried are Python 3.10 with NumPy 1.24. `.github/workflows/tests.yml` runs the
-tests on Linux and Windows; it has not run yet.
+The oldest versions tried are Python 3.10 with NumPy 1.24. The tests also run on GitHub: on Linux
+with PyTorch, and on Windows without it (`.github/workflows/tests.yml`).
