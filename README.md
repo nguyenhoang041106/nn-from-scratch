@@ -104,6 +104,13 @@ Milliseconds per training step, two CPU threads, no GPU.
 
 These vary between runs: an earlier measurement of the fully connected model gave 2.0 times.
 
+## Data
+
+- MNIST handwritten digits, by Yann LeCun, Corinna Cortes and Christopher J. C. Burges.
+- [Fashion-MNIST](https://github.com/zalandoresearch/fashion-mnist), by Zalando Research (MIT licence).
+
+The visualiser includes a small number of pictures and picture patches from both.
+
 ## Reading the figures with care
 
 - Fashion-MNIST uses our own train and test split, because the package used does not mark the
