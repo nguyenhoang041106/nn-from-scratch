@@ -7,6 +7,8 @@ a browser page that shows what the networks learn.
 **[Try the visualiser](https://nguyenhoang041106.github.io/nn-from-scratch/)**, or open `web/index.html`
 from a copy of the repository. It needs no server and no installation.
 
+![The Pictures tab of the visualiser: a handwritten digit, and what a small convolutional network makes of it](docs/images/visualiser.png)
+
 [How it works, in plain words, with interview questions](docs/how-it-works.md) ·
 [Design decisions](docs/decisions.md) · [Gradient check report](docs/output/gradcheck.txt)
 
@@ -135,6 +137,10 @@ python3 compare/compare.py speed
 python3 tools/export_web.py                            # rebuilds web/data
 python3 -m pytest
 ```
+
+The tests compare every gradient with a numerical slope, and the convolution and pooling code with
+plain loops. The published accuracies come from the runs stored in `results/`; the tests do not
+repeat the training.
 
 Tests that need PyTorch, Playwright, Chrome, Node or the data are skipped when these are missing.
 The oldest versions tried are Python 3.10 with NumPy 1.24. The tests also run on GitHub: on Linux
